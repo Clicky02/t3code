@@ -27,7 +27,7 @@ vi.mock("./hooks/useLocalStorage", () => ({
   useLocalStorage: vi.fn(),
 }));
 
-import { useOpenInPreferredEditor } from "./editorPreferences";
+import { useOpenInEditor, useOpenInPreferredEditor } from "./editorPreferences";
 
 const primary = EnvironmentId.make("primary");
 const secondary = EnvironmentId.make("secondary");
@@ -66,6 +66,22 @@ it("checks revocation and regrant when a retained editor callback is invoked", a
     input: { cwd: "/work/readme.md:5", editor: "vscode" },
   });
   expect(state.setPreference).toHaveBeenCalledTimes(1);
+});
+
+it("opens the requested available editor without changing the preference", async () => {
+  state.allowed.add(secondary);
+  const open = useOpenInEditor(secondary, ["vscode"]);
+
+  await expect(open("vscode", "/work/readme.md")).resolves.toMatchObject({
+    _tag: "Success",
+    value: "vscode",
+  });
+  expect(state.run).toHaveBeenCalledExactlyOnceWith({
+    environmentId: secondary,
+    input: { cwd: "/work/readme.md", editor: "vscode" },
+  });
+  expect(state.getPreference).not.toHaveBeenCalled();
+  expect(state.setPreference).not.toHaveBeenCalled();
 });
 
 it.each(["read", "write"] as const)(

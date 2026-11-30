@@ -88,7 +88,7 @@ function resolveAndPersistPreferredEditor(availableEditors: readonly EditorId[])
   return editor ?? null;
 }
 
-export function useOpenInPreferredEditor(
+export function useOpenInEditor(
   environmentId: EnvironmentId | null,
   availableEditors: readonly EditorId[],
   projectRoot?: string,
@@ -99,6 +99,7 @@ export function useOpenInPreferredEditor(
   type OpenInEditorError = AtomCommandFailure<Awaited<ReturnType<typeof openInEditor>>>;
 
   return async (
+    editor: EditorId,
     targetPath: string,
   ): Promise<
     AtomCommandResult<
@@ -128,8 +129,7 @@ export function useOpenInPreferredEditor(
         ),
       );
     }
-    const editor = resolveAndPersistPreferredEditor(availableEditors);
-    if (!editor) {
+    if (!availableEditors.includes(editor)) {
       return AsyncResult.failure(
         Cause.fail(
           new PreferredEditorUnavailableError({
@@ -152,5 +152,29 @@ export function useOpenInPreferredEditor(
       },
     });
     return mapAtomCommandResult(result, () => editor);
+  };
+}
+
+export function useOpenInPreferredEditor(
+  environmentId: EnvironmentId | null,
+  availableEditors: readonly EditorId[],
+  projectRoot?: string,
+) {
+  const openInEditor = useOpenInEditor(environmentId, availableEditors, projectRoot);
+
+  return async (targetPath: string) => {
+    const editor = resolveAndPersistPreferredEditor(availableEditors);
+    if (editor) return openInEditor(editor, targetPath);
+
+    if (environmentId === null) return openInEditor("vscode", targetPath);
+    return AsyncResult.failure(
+      Cause.fail(
+        new PreferredEditorUnavailableError({
+          environmentId,
+          targetPath,
+          availableEditorIds: availableEditors,
+        }),
+      ),
+    );
   };
 }

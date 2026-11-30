@@ -33,7 +33,7 @@ import { type MouseEvent, useEffect, useRef, useState } from "react";
 import { useCodeViewFileReveal } from "./diffs/useCodeViewFileReveal";
 import { useCodeViewScrollRestore } from "./diffs/useCodeViewScrollRestore";
 import { useFilesystemReadAccess } from "~/state/filesystem";
-import { useOpenInPreferredEditor } from "../editorPreferences";
+import { useOpenInEditor, useOpenInPreferredEditor } from "../editorPreferences";
 import { useFileContextMenuHandler } from "../fileContextMenu";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { openDiffFilePrimaryAction, resolveDiffPathForWorkspace } from "../diffFileActions";
@@ -208,6 +208,7 @@ function DiffFileHeaderSuffix({
   error,
   truncated,
   onRetry,
+  onOpenInVsCode,
 }: {
   filePath: string;
   workspaceRoot: string | undefined;
@@ -215,11 +216,16 @@ function DiffFileHeaderSuffix({
   error: boolean;
   truncated: boolean;
   onRetry: (path: string) => void;
+  onOpenInVsCode?: () => void;
 }) {
   return (
     <>
       <span data-diff-copy-path className="inline-flex">
-        <DiffFilePathCopyButton filePath={filePath} workspaceRoot={workspaceRoot} />
+        <DiffFilePathCopyButton
+          filePath={filePath}
+          workspaceRoot={workspaceRoot}
+          onOpenInVsCode={onOpenInVsCode}
+        />
       </span>
       {hasStat ? (
         <DiffFileStatus error={error} truncated={truncated} retry={() => onRetry(filePath)} />
@@ -296,6 +302,10 @@ export default function DiffPanel({
   );
   const onFileContextMenu = useFileContextMenuHandler(activeThread?.environmentId ?? null);
   const openInPreferredEditor = useOpenInPreferredEditor(
+    activeThread?.environmentId ?? null,
+    serverConfig?.availableEditors ?? [],
+  );
+  const openInEditor = useOpenInEditor(
     activeThread?.environmentId ?? null,
     serverConfig?.availableEditors ?? [],
   );
@@ -954,6 +964,33 @@ export default function DiffPanel({
         })();
       },
     });
+  };
+  const openDiffFileInVsCode = (filePath: string) => {
+    const repositoryFile = repositoryFileTarget(filePath);
+    const workspaceRoot =
+      repositoryFile?.insideThreadFolder === false ? repositoryFile.cwd : activeCwd;
+    const workspaceFilePath = resolveDiffPathForWorkspace({
+      filePath: repositoryFile?.insideThreadFolder === false ? repositoryFile.path : filePath,
+      workspaceRoot,
+      repositoryRoot: repositoryFile ? undefined : diffPathRepositoryRoot,
+    });
+    if (!workspaceFilePath || !workspaceRoot) return;
+
+    void (async () => {
+      const result = await openInEditor(
+        "vscode",
+        resolvePathLinkTarget(workspaceFilePath, workspaceRoot),
+      );
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        console.warn("Failed to open diff file in VS Code.", {
+          operation: "open-diff-file-in-vscode",
+          ...(routeThreadRef
+            ? { environmentId: routeThreadRef.environmentId, threadId: routeThreadRef.threadId }
+            : {}),
+          ...safeErrorLogAttributes(squashAtomCommandFailure(result)),
+        });
+      }
+    })();
   };
   const toggleDiffFileCollapsed = useStableCallback((fileKey: string) => {
     const file = renderableFileEntries.find((file) => file.fileKey === fileKey);
@@ -1791,6 +1828,11 @@ export default function DiffPanel({
                           error={state?.error ?? false}
                           truncated={state?.truncated ?? false}
                           onRetry={retry}
+                          onOpenInVsCode={
+                            serverConfig?.availableEditors.includes("vscode")
+                              ? () => openDiffFileInVsCode(path)
+                              : undefined
+                          }
                         />
                       );
                     }}

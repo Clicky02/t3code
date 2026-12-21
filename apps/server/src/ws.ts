@@ -242,6 +242,7 @@ import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/s
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
+import * as ProviderStartupInteractions from "@t3tools/provider-core/server/ProviderStartupInteractions";
 import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
@@ -3445,6 +3446,8 @@ const layerWsRpc = (
           yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
         const providerAuth = yield* ProviderAuthService.ProviderAuthService;
         const providerInstallation = yield* ProviderInstallation.ProviderInstallation;
+        const providerStartupInteractions =
+          yield* ProviderStartupInteractions.ProviderStartupInteractions;
         const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
         const npmRelease = yield* NpmRelease.NpmRelease;
         const config = yield* ServerConfig.ServerConfig;
@@ -4163,6 +4166,12 @@ const layerWsRpc = (
           [WS_METHODS.mcpAppsReadResource]: (input) => mcpAppRequests.readResource(input),
           [WS_METHODS.providerMcpSignInStart]: (input) => mcpSignIn.start(input),
           [WS_METHODS.providerMcpSignInComplete]: (input) => mcpSignIn.complete(input),
+          [WS_METHODS.providerStartupInteractionRead]: (input) =>
+            providerStartupInteractions.read(input.providerSessionId),
+          [WS_METHODS.providerStartupInteractionRespond]: (input) =>
+            providerStartupInteractions.respond(input),
+          [WS_METHODS.providerStartupInteractionCancel]: (input) =>
+            providerStartupInteractions.cancel(input.providerSessionId),
           [WS_METHODS.mcpGatewayServers]: (input) => mcpSignIn.gatewayServers(input),
           [WS_METHODS.mcpServerIcons]: () => mcpSignIn.serverIcons,
           [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),

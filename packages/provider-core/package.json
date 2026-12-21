@@ -39,6 +39,10 @@
       "types": "./src/server/driver.ts",
       "import": "./src/server/driver.ts"
     },
+    "./server/driverBoundary": {
+      "types": "./src/server/driverBoundary.ts",
+      "import": "./src/server/driverBoundary.ts"
+    },
     "./server/errors": {
       "types": "./src/server/errors.ts",
       "import": "./src/server/errors.ts"
@@ -119,6 +123,7 @@
       "types": "./src/server/ProviderAdapter.ts",
       "import": "./src/server/ProviderAdapter.ts"
     },
+    "./server/ProviderStartupInteractions": { "types": "./src/server/ProviderStartupInteractions.ts", "import": "./src/server/ProviderStartupInteractions.ts" },
     "./server/providerAuthFlow": {
       "types": "./src/server/providerAuthFlow.ts",
       "import": "./src/server/providerAuthFlow.ts"

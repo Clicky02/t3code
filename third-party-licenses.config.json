@@ -242,6 +242,12 @@
   ],
   "packageOverrides": [
     {
+      "license": "MIT",
+      "name": "effect-codex-app-server",
+      "noticeFile": "LICENSE",
+      "sourceUrl": "https://github.com/pingdotgg/t3code"
+    },
+    {
       "name": "entities",
       "version": "8.1.0",
       "license": "BSD-2-Clause",

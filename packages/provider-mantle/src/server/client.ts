@@ -1,0 +1,149 @@
+import type { ProviderSessionId } from "@t3tools/contracts";
+import * as ProviderStartupInteractions from "@t3tools/provider-core/server/ProviderStartupInteractions";
+import type { MantleSettings } from "../settings.ts";
+import * as Effect from "effect/Effect";
+import * as Deferred from "effect/Deferred";
+import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
+import * as Sink from "effect/Sink";
+import * as Stdio from "effect/Stdio";
+import * as Stream from "effect/Stream";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as CodexClient from "effect-codex-app-server/client";
+import * as CodexErrors from "effect-codex-app-server/errors";
+import { mantleLaunchArgs } from "./launch.ts";
+import { MantleTransport } from "./transport.ts";
+
+const encoder = new TextEncoder();
+
+/**
+ * Opens Mantle only for a turn session. Status and model probes use the configured Codex binary
+ * directly, because opening Mantle can display interactive policy notices.
+ */
+export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")(function* (input: {
+  readonly settings: MantleSettings;
+  readonly providerSessionId: ProviderSessionId;
+  readonly cwd: string;
+  readonly environment: NodeJS.ProcessEnv;
+  readonly codexArgs: ReadonlyArray<string>;
+}) {
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const interactions = yield* ProviderStartupInteractions.ProviderStartupInteractions;
+  yield* interactions.begin({
+    providerSessionId: input.providerSessionId,
+    title: "Confirm Mantle startup",
+  });
+  yield* Effect.addFinalizer(() => interactions.cancel(input.providerSessionId));
+  const child = yield* spawner.spawn(
+    ChildProcess.make(
+      input.settings.launcherPath,
+      mantleLaunchArgs(input.settings, input.codexArgs),
+      {
+        cwd: input.cwd,
+        env: input.environment,
+        extendEnv: true,
+      },
+    ),
+  );
+  const protocol = yield* Queue.unbounded<Uint8Array>();
+  const stdin = yield* Queue.unbounded<Uint8Array>();
+  const prompts = yield* Queue.unbounded<void>();
+  const promptOutstanding = yield* Ref.make(false);
+  const protocolStarted = yield* Deferred.make<void, never>();
+  const processExit = yield* Deferred.make<never, CodexErrors.CodexAppServerProcessExitedError>();
+  const transport = new MantleTransport();
+
+  yield* Stream.fromQueue(stdin).pipe(Stream.run(child.stdin), Effect.forkScoped);
+
+  const output = Effect.fn("MantleAppServerClient.output")(function* (chunk: string) {
+    const bytes = transport.push(encoder.encode(chunk));
+    if (bytes.byteLength) {
+      yield* Deferred.succeed(protocolStarted, undefined);
+      return yield* Queue.offer(protocol, bytes);
+    }
+    yield* interactions.appendOutput(input.providerSessionId, chunk);
+    if (!transport.awaitingConfirmation) return;
+    const newlyPrompted = yield* Ref.modify(promptOutstanding, (outstanding) =>
+      outstanding ? ([false, true] as const) : ([true, true] as const),
+    );
+    if (newlyPrompted) {
+      yield* interactions.requestResponse(input.providerSessionId);
+      yield* Queue.offer(prompts, undefined);
+    }
+  });
+
+  yield* child.stdout.pipe(Stream.decodeText(), Stream.runForEach(output), Effect.forkScoped);
+  // Mantle only forwards Codex's JSON-RPC stream through stdout. Stderr is launcher diagnostics
+  // and must never be mistaken for protocol bytes.
+  yield* child.stderr.pipe(
+    Stream.decodeText(),
+    Stream.runForEach((chunk) => interactions.appendOutput(input.providerSessionId, chunk)),
+    Effect.forkScoped,
+  );
+
+  // A child that exits while a consent is visible must release the waiting RPC and launcher.
+  yield* child.exitCode.pipe(
+    Effect.matchEffect({
+      onFailure: (cause) =>
+        Deferred.fail(
+          processExit,
+          new CodexErrors.CodexAppServerProcessExitedError({ pid: child.pid, cause }),
+        ).pipe(Effect.andThen(interactions.fail(input.providerSessionId))),
+      onSuccess: (code) =>
+        Deferred.fail(
+          processExit,
+          new CodexErrors.CodexAppServerProcessExitedError({ code, pid: child.pid }),
+        ).pipe(Effect.andThen(interactions.fail(input.providerSessionId))),
+    }),
+    Effect.forkScoped,
+  );
+
+  const cancelled = interactions
+    .awaitCancelled(input.providerSessionId)
+    .pipe(
+      Effect.andThen(
+        Effect.fail(new CodexErrors.CodexAppServerProcessExitedError({ pid: child.pid })),
+      ),
+    );
+
+  // Handle up to 2 startup confirmation prompts, exiting early if Codex JSON-RPC begins first.
+  for (let prompt = 0; prompt < 2; prompt += 1) {
+    if (yield* Deferred.isDone(protocolStarted)) break;
+    const event = yield* Effect.raceFirst(
+      Queue.take(prompts).pipe(Effect.as("prompt" as const)),
+      Effect.raceFirst(
+        Deferred.await(protocolStarted).pipe(Effect.as("protocol" as const)),
+        Effect.raceFirst(cancelled, Deferred.await(processExit)),
+      ),
+    );
+    if (event === "protocol") break;
+
+    const response = yield* Effect.raceFirst(
+      interactions.awaitResponse(input.providerSessionId),
+      Effect.raceFirst(cancelled, Deferred.await(processExit)),
+    );
+    // Clear confirmation state BEFORE writing to stdin so any immediate response chunk
+    // from Mantle cannot be wiped by acceptConfirmation() or deduplicated incorrectly.
+    yield* Ref.set(promptOutstanding, false);
+    if (transport.awaitingConfirmation) {
+      transport.acceptConfirmation();
+    }
+    yield* Queue.offer(stdin, encoder.encode(`${response === "accept" ? "y" : "n"}\n`));
+    if (response === "decline")
+      return yield* new CodexErrors.CodexAppServerProcessExitedError({ pid: child.pid });
+  }
+
+  yield* interactions.complete(input.providerSessionId);
+  return yield* CodexClient.make(
+    Stdio.make({
+      args: Effect.succeed([]),
+      stdin: Stream.fromQueue(protocol),
+      stdout: () =>
+        Sink.forEach((chunk: string | Uint8Array) =>
+          Queue.offer(stdin, typeof chunk === "string" ? encoder.encode(chunk) : chunk),
+        ),
+      stderr: () => Sink.drain,
+    }),
+  );
+});

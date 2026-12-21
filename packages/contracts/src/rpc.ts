@@ -47,6 +47,10 @@ import {
   ChatGptImportProfileInput,
   ChatGptHandoffInput,
   ChatGptHandoffState,
+  ProviderStartupInteraction,
+  ProviderStartupInteractionError,
+  ProviderStartupInteractionReadInput,
+  ProviderStartupInteractionRespondInput,
 } from "./providerSetup.ts";
 import * as Schema from "effect/Schema";
 import * as Rpc from "effect/rpc/Rpc";
@@ -588,6 +592,9 @@ export const WS_METHODS = {
   chatGptImportProfile: "provider.chatgpt.import-profile",
   chatGptHandoffSubscribe: "provider.chatgpt.handoff.subscribe",
   providerAuthRespond: "provider.auth.respond",
+  providerStartupInteractionRead: "provider.startupInteraction.read",
+  providerStartupInteractionRespond: "provider.startupInteraction.respond",
+  providerStartupInteractionCancel: "provider.startupInteraction.cancel",
   providerAuthCancel: "provider.auth.cancel",
   providerAuthRemoveMethod: "provider.auth.removeMethod",
   providerAuthLogout: "provider.auth.logout",
@@ -906,6 +913,31 @@ const WsServerUpdateProviderRpc = Rpc.make(WS_METHODS.serverUpdateProvider, {
 });
 
 const ProviderSetupRpcError = Schema.Union([ProviderSetupError, EnvironmentAuthorizationError]);
+const ProviderStartupInteractionRpcError = Schema.Union([
+  ProviderStartupInteractionError,
+  EnvironmentAuthorizationError,
+]);
+const WsProviderStartupInteractionReadRpc = Rpc.make(WS_METHODS.providerStartupInteractionRead, {
+  payload: ProviderStartupInteractionReadInput,
+  success: Schema.NullOr(ProviderStartupInteraction),
+  error: ProviderStartupInteractionRpcError,
+});
+const WsProviderStartupInteractionRespondRpc = Rpc.make(
+  WS_METHODS.providerStartupInteractionRespond,
+  {
+    payload: ProviderStartupInteractionRespondInput,
+    success: Schema.Void,
+    error: ProviderStartupInteractionRpcError,
+  },
+);
+const WsProviderStartupInteractionCancelRpc = Rpc.make(
+  WS_METHODS.providerStartupInteractionCancel,
+  {
+    payload: ProviderStartupInteractionReadInput,
+    success: Schema.Void,
+    error: ProviderStartupInteractionRpcError,
+  },
+);
 
 const WsProviderConsumeResetCreditRpc = Rpc.make(WS_METHODS.providerConsumeResetCredit, {
   payload: ProviderConsumeResetCreditInput,
@@ -2800,6 +2832,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsToolsAgentMcpServersRpc,
   WsServerUpdateProviderRpc,
   WsProviderConsumeResetCreditRpc,
+  WsProviderStartupInteractionReadRpc,
+  WsProviderStartupInteractionRespondRpc,
+  WsProviderStartupInteractionCancelRpc,
   WsProviderAuthStartRpc,
   WsProviderAuthCompleteRpc,
   WsChatGptReconnectProfileRpc,

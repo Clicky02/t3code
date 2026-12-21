@@ -5,6 +5,7 @@ import {
   ForwardCompatibleArray,
   ForwardCompatibleOptional,
   IsoDateTime,
+  ProviderSessionId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
@@ -181,6 +182,33 @@ export const ProviderInstallCancelInput = Schema.Struct({
   operationId: SetupOperationId,
 });
 export type ProviderInstallCancelInput = typeof ProviderInstallCancelInput.Type;
+
+export const ProviderStartupInteraction = Schema.Struct({
+  providerSessionId: ProviderSessionId,
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+  output: Schema.String.check(Schema.isMaxLength(32_000)),
+  awaiting: Schema.Boolean,
+  terminal: Schema.NullOr(Schema.Literals(["declined", "cancelled", "failed", "ready"])),
+});
+export type ProviderStartupInteraction = typeof ProviderStartupInteraction.Type;
+export const ProviderStartupInteractionReadInput = Schema.Struct({
+  providerSessionId: ProviderSessionId,
+});
+export type ProviderStartupInteractionReadInput = typeof ProviderStartupInteractionReadInput.Type;
+export const ProviderStartupInteractionRespondInput = Schema.Struct({
+  providerSessionId: ProviderSessionId,
+  response: Schema.Literals(["accept", "decline"]),
+});
+export type ProviderStartupInteractionRespondInput =
+  typeof ProviderStartupInteractionRespondInput.Type;
+export class ProviderStartupInteractionError extends Schema.TaggedError<ProviderStartupInteractionError>()(
+  "ProviderStartupInteractionError",
+  { providerSessionId: ProviderSessionId, operation: Schema.String },
+) {
+  override get message() {
+    return "This provider startup interaction is no longer waiting for a response.";
+  }
+}
 
 /** Safe setup failure text. Never include OAuth codes, URLs, or native token data. */
 export class ProviderSetupError extends Schema.TaggedError<ProviderSetupError>()(

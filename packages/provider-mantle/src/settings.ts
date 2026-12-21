@@ -1,0 +1,58 @@
+// Shared with the client settings form; keep schema code browser-safe.
+import {
+  makeBinaryPathSetting,
+  makeProviderSettingsSchema,
+  TrimmedString,
+} from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+export const MantleSettings = makeProviderSettingsSchema(
+  {
+    enabled: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
+    launcherPath: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Launcher path",
+        description: "Path to the Mantle launcher used for new app-server sessions.",
+        providerSettingsForm: { placeholder: "codex-mantle" },
+      }),
+    ),
+    binaryPath: makeBinaryPathSetting("codex").pipe(
+      Schema.annotateKey({
+        title: "Codex binary path",
+        description: "Codex executable used for passive status and model discovery.",
+        providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
+      }),
+    ),
+    awsProfile: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "AWS profile",
+        description: "Optional AWS profile passed to Mantle.",
+        providerSettingsForm: { clearWhenEmpty: "omit" },
+      }),
+    ),
+    project: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Mantle project",
+        description: "Optional Mantle project passed to the launcher.",
+        providerSettingsForm: { clearWhenEmpty: "omit" },
+      }),
+    ),
+    modelKey: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Model key",
+        description: "Optional Mantle model key passed to the launcher.",
+        providerSettingsForm: { clearWhenEmpty: "omit" },
+      }),
+    ),
+  },
+  { order: ["launcherPath", "binaryPath", "awsProfile", "project", "modelKey"] },
+);
+export type MantleSettings = typeof MantleSettings.Type;

@@ -1571,6 +1571,22 @@ export function createServerEnvironmentAtoms<R, E>(
       tag: WS_METHODS.providerAuthSubscribe,
       idleTtlMs: 0,
     }),
+    providerStartupInteraction: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:provider:startup-interaction",
+      tag: WS_METHODS.providerStartupInteractionRead,
+      // Startup output and the second manual confirmation arrive without a provider event. Poll
+      // only while this short-lived interaction is still active, then stop at its terminal state.
+      refreshIntervalMs: 500,
+      isFinal: (interaction) => interaction !== null && interaction.terminal !== null,
+    }),
+    respondProviderStartupInteraction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:provider:startup-interaction-respond",
+      tag: WS_METHODS.providerStartupInteractionRespond,
+    }),
+    cancelProviderStartupInteraction: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:provider:startup-interaction-cancel",
+      tag: WS_METHODS.providerStartupInteractionCancel,
+    }),
     startProviderAuth: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:provider:auth-start",
       tag: WS_METHODS.providerAuthStart,

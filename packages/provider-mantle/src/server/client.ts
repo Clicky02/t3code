@@ -167,28 +167,17 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
       );
       if (event === "protocol") break;
 
-<<<<<<< Updated upstream
-    const response = yield* Effect.raceFirst(
-      interactions.awaitResponse(input.providerSessionId),
-      Effect.raceFirst(
-        Deferred.await(protocolStarted).pipe(Effect.as("protocol" as const)),
-        Effect.raceFirst(cancelled, Deferred.await(processExit)),
-      ),
-    );
-    if (response === "protocol") break;
-    // Clear confirmation state BEFORE writing to stdin so any immediate response chunk
-    // from Mantle cannot be wiped by acceptConfirmation() or deduplicated incorrectly.
-    yield* Ref.update(quietPromptGeneration, (n) => n + 1);
-    yield* Ref.set(promptOutstanding, false);
-    if (transport.awaitingConfirmation) {
-      transport.acceptConfirmation();
-=======
       const response = yield* Effect.raceFirst(
         interactions.awaitResponse(input.providerSessionId),
-        Effect.raceFirst(cancelled, exited),
+        Effect.raceFirst(
+          Deferred.await(protocolStarted).pipe(Effect.as("protocol" as const)),
+          Effect.raceFirst(cancelled, exited),
+        ),
       );
+      if (response === "protocol") break;
       // Clear confirmation state BEFORE writing to stdin so any immediate response chunk
       // from Mantle cannot be wiped by acceptConfirmation() or deduplicated incorrectly.
+      yield* Ref.update(quietPromptGeneration, (n) => n + 1);
       yield* Ref.set(promptOutstanding, false);
       if (transport.awaitingConfirmation) {
         transport.acceptConfirmation();
@@ -196,7 +185,6 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
       yield* Queue.offer(stdin, encoder.encode(`${response === "accept" ? "y" : "n"}\n`));
       if (response === "decline")
         return yield* new CodexErrors.CodexAppServerProcessExitedError({ pid: child.pid });
->>>>>>> Stashed changes
     }
   }
 

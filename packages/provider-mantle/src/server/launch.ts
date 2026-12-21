@@ -1,5 +1,10 @@
 import type { MantleSettings } from "../settings.ts";
 
+/** Mantle clears the terminal between its two acknowledgement prompts. */
+export function mantleLaunchEnvironment(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return environment.TERM ? environment : { ...environment, TERM: "xterm-256color" };
+}
+
 /** Splits a shell-style argument string into argv tokens, supporting single/double quotes and backslash escapes. */
 export function parseExtraArgs(raw: string): ReadonlyArray<string> {
   const args: string[] = [];
@@ -67,6 +72,11 @@ export function parseExtraArgs(raw: string): ReadonlyArray<string> {
   }
 
   return args;
+}
+
+/** `codex-mantle -y` bypasses both interactive acknowledgement banners. */
+export function mantleSkipsAcknowledgements(settings: MantleSettings): boolean {
+  return parseExtraArgs(settings.extraArgs).includes("-y");
 }
 
 export function mantleLaunchArgs(

@@ -2,11 +2,34 @@ import { expect, it } from "@effect/vitest";
 import * as Schema from "effect/Schema";
 
 import { MantleSettings } from "../settings.ts";
-import { mantleLaunchArgs, parseExtraArgs } from "./launch.ts";
+import {
+  mantleLaunchArgs,
+  mantleLaunchEnvironment,
+  mantleSkipsAcknowledgements,
+  parseExtraArgs,
+} from "./launch.ts";
 import { MantleTransport, stripAnsi } from "./transport.ts";
 
 const decoder = new TextDecoder();
 const decodeMantleSettings = Schema.decodeSync(MantleSettings);
+
+it("supplies a terminal type for Mantle's acknowledgement banners", () => {
+  expect(mantleLaunchEnvironment({ PATH: "/bin" })).toEqual({
+    PATH: "/bin",
+    TERM: "xterm-256color",
+  });
+  expect(mantleLaunchEnvironment({ TERM: "screen", PATH: "/bin" })).toEqual({
+    TERM: "screen",
+    PATH: "/bin",
+  });
+});
+
+it("recognizes Mantle's noninteractive acknowledgement flag", () => {
+  expect(mantleSkipsAcknowledgements(decodeMantleSettings({ extraArgs: "-y" }))).toBe(true);
+  expect(mantleSkipsAcknowledgements(decodeMantleSettings({ extraArgs: "--project demo" }))).toBe(
+    false,
+  );
+});
 
 it("forwards a JSON-RPC frame once when the launcher boundary splits across chunks", () => {
   const transport = new MantleTransport();
@@ -18,6 +41,18 @@ it("forwards a JSON-RPC frame once when the launcher boundary splits across chun
   expect(decoder.decode(first)).toBe("");
   expect(decoder.decode(second)).toBe('{"jsonrpc":"2.0"}\n');
   expect(decoder.decode(transport.push(encoder.encode('{"id":1}\n')))).toBe('{"id":1}\n');
+});
+
+it("keeps PTY diagnostics out of the JSON-RPC stream after startup", () => {
+  const transport = new MantleTransport();
+  const encoder = new TextEncoder();
+
+  expect(decoder.decode(transport.push(encoder.encode('Mantle notice\n{"jsonrpc":"2.0"}\n')))).toBe(
+    '{"jsonrpc":"2.0"}\n',
+  );
+  expect(
+    decoder.decode(transport.push(encoder.encode('warning: launcher diagnostic\n{"id":1}\n'))),
+  ).toBe('{"id":1}\n');
 });
 
 it("does not treat a prompt as protocol before an explicit confirmation", () => {

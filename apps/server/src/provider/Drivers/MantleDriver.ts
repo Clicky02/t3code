@@ -34,6 +34,7 @@ import { codexAppServerArgs } from "../codexLaunchArgs.ts";
 import { checkCodexProviderStatus } from "../CodexProvider.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ProviderStartupInteractions from "@t3tools/provider-core/server/ProviderStartupInteractions";
 
@@ -66,6 +67,7 @@ export type MantleDriverEnv =
   | FileSystem.FileSystem
   | Path.Path
   | ProviderHost.ProviderHost
+  | PtyAdapter.PtyAdapter
   | ProviderStartupInteractions.ProviderStartupInteractions;
 
 export const MantleDriver: ProviderDriver<MantleSettings, MantleDriverEnv> = {
@@ -87,6 +89,7 @@ export const MantleDriver: ProviderDriver<MantleSettings, MantleDriverEnv> = {
     const path = yield* Path.Path;
     const scope = yield* Scope.Scope;
     const interactions = yield* ProviderStartupInteractions.ProviderStartupInteractions;
+    const pty = yield* PtyAdapter.PtyAdapter;
     const processEnvironment = yield* mergeProviderInstanceEnvironment(
       environment,
       yield* HostProcess.Environment,
@@ -143,7 +146,9 @@ export const MantleDriver: ProviderDriver<MantleSettings, MantleDriverEnv> = {
           settings: config,
           providerSessionId: input.providerSessionId,
           cwd: input.runtimePolicy.cwd ?? process.cwd(),
-          environment: input.environment,
+          // ChildProcessSpawner previously overlaid this runtime environment on the host process.
+          // PTYs receive an exact environment, so preserve that inheritance explicitly.
+          environment: { ...processEnvironment, ...input.environment },
           codexArgs: codexAppServerArgs().slice(1),
         }).pipe(
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
@@ -151,6 +156,7 @@ export const MantleDriver: ProviderDriver<MantleSettings, MantleDriverEnv> = {
             ProviderStartupInteractions.ProviderStartupInteractions,
             interactions,
           ),
+          Effect.provideService(PtyAdapter.PtyAdapter, pty),
           Effect.mapError(
             (cause) =>
               new ProviderAdapter.ProviderAdapterOpenSessionError({

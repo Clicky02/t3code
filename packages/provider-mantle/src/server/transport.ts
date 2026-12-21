@@ -11,6 +11,7 @@ export function stripAnsi(text: string): string {
 export class MantleTransport {
   #preamble = "";
   #confirmationOutput = "";
+  #protocolRemainder = "";
   #decoder = new TextDecoder();
   #encoder = new TextEncoder();
   #protocolStarted = false;
@@ -19,6 +20,10 @@ export class MantleTransport {
     if (this.#protocolStarted) return false;
     const cleaned = stripAnsi(this.#confirmationOutput);
     return CONFIRMATION_PROMPT_RE.test(cleaned);
+  }
+
+  get protocolStarted(): boolean {
+    return this.#protocolStarted;
   }
 
   get preamble(): string {
@@ -36,15 +41,34 @@ export class MantleTransport {
   }
 
   push(chunk: Uint8Array): Uint8Array {
-    if (this.#protocolStarted) return chunk;
-    const text = this.#decoder.decode(chunk, { stream: true });
-    this.#preamble += text;
-    this.#confirmationOutput += text;
-    const boundary = /(^|[\r\n])\{"(?:jsonrpc|id|method|result|error)"/u.exec(this.#preamble);
-    if (boundary === null) return new Uint8Array();
-    this.#protocolStarted = true;
-    const protocol = this.#preamble.slice(boundary.index + boundary[1]!.length);
-    this.#preamble = "";
+    let text = this.#decoder.decode(chunk, { stream: true });
+    if (!this.#protocolStarted) {
+      this.#preamble += text;
+      this.#confirmationOutput += text;
+      const boundary = /(^|[\r\n])\{"(?:jsonrpc|id|method|result|error)"/u.exec(this.#preamble);
+      if (boundary === null) return new Uint8Array();
+      this.#protocolStarted = true;
+      text = this.#preamble.slice(boundary.index + boundary[1]!.length);
+      this.#preamble = "";
+    }
+
+    // A PTY combines stdout and stderr. Forward only complete JSON object lines after Codex
+    // starts so a later launcher diagnostic cannot corrupt its NDJSON protocol.
+    this.#protocolRemainder += text;
+    let protocol = "";
+    let newline: number;
+    while ((newline = this.#protocolRemainder.indexOf("\n")) !== -1) {
+      const line = this.#protocolRemainder.slice(0, newline);
+      this.#protocolRemainder = this.#protocolRemainder.slice(newline + 1);
+      try {
+        const value: unknown = JSON.parse(line);
+        if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+          protocol += `${line}\n`;
+        }
+      } catch {
+        // PTY diagnostics are intentionally omitted from the JSON-RPC stream.
+      }
+    }
     return this.#encoder.encode(protocol);
   }
 }

@@ -52,7 +52,19 @@ export const MantleSettings = makeProviderSettingsSchema(
         providerSettingsForm: { clearWhenEmpty: "omit" },
       }),
     ),
+    extraArgs: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Extra CLI args",
+        description:
+          "Optional additional CLI arguments passed to the Mantle launcher (shell-style quoting supported).",
+        providerSettingsForm: {
+          placeholder: "--region us-east-1",
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
   },
-  { order: ["launcherPath", "binaryPath", "awsProfile", "project", "modelKey"] },
+  { order: ["launcherPath", "binaryPath", "awsProfile", "project", "modelKey", "extraArgs"] },
 );
 export type MantleSettings = typeof MantleSettings.Type;

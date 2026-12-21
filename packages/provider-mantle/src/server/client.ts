@@ -13,7 +13,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 import { mantleLaunchArgs } from "./launch.ts";
-import { MantleTransport } from "./transport.ts";
+import { MantleTransport, stripAnsi } from "./transport.ts";
 
 const encoder = new TextEncoder();
 
@@ -56,8 +56,10 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
 
   yield* Stream.fromQueue(stdin).pipe(Stream.run(child.stdin), Effect.forkScoped);
 
-  const launcherOutput = Effect.fn("MantleAppServerClient.launcherOutput")(function* (chunk: string) {
-    yield* interactions.appendOutput(input.providerSessionId, chunk);
+  const launcherOutput = Effect.fn("MantleAppServerClient.launcherOutput")(function* (
+    chunk: string,
+  ) {
+    yield* interactions.appendOutput(input.providerSessionId, stripAnsi(chunk));
     if (!transport.awaitingConfirmation) return;
     const newlyPrompted = yield* Ref.modify(promptOutstanding, (outstanding) =>
       outstanding ? ([false, true] as const) : ([true, true] as const),

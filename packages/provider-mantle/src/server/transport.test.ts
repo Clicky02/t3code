@@ -1,8 +1,12 @@
 import { expect, it } from "@effect/vitest";
+import * as Schema from "effect/Schema";
 
-import { MantleTransport } from "./transport.ts";
+import { MantleSettings } from "../settings.ts";
+import { mantleLaunchArgs, parseExtraArgs } from "./launch.ts";
+import { MantleTransport, stripAnsi } from "./transport.ts";
 
 const decoder = new TextDecoder();
+const decodeMantleSettings = Schema.decodeSync(MantleSettings);
 
 it("forwards a JSON-RPC frame once when the launcher boundary splits across chunks", () => {
   const transport = new MantleTransport();
@@ -37,4 +41,48 @@ it("recognizes a confirmation prompt written to launcher diagnostics", () => {
   expect(transport.awaitingConfirmation).toBe(true);
   transport.acceptConfirmation();
   expect(transport.awaitingConfirmation).toBe(false);
+});
+
+it("recognizes ANSI-styled and bracketed yes/no confirmation prompts", () => {
+  const transport = new MantleTransport();
+
+  transport.observeLauncherDiagnostics("\u001b[1;33mDo you wish to continue?\u001b[0m [y/N]: ");
+  expect(transport.awaitingConfirmation).toBe(true);
+  expect(stripAnsi("\u001b[1;33mNotice\u001b[0m")).toBe("Notice");
+  transport.acceptConfirmation();
+  expect(transport.awaitingConfirmation).toBe(false);
+
+  transport.observeLauncherDiagnostics("Proceed? (Y/n)\n");
+  expect(transport.awaitingConfirmation).toBe(true);
+});
+
+it("parses extra CLI args with shell-style quoting and appends them before app-server", () => {
+  expect(parseExtraArgs("")).toEqual([]);
+  expect(parseExtraArgs("--region us-east-1 --note \"hello world\" --tag 'a b'")).toEqual([
+    "--region",
+    "us-east-1",
+    "--note",
+    "hello world",
+    "--tag",
+    "a b",
+  ]);
+
+  const settings = decodeMantleSettings({
+    awsProfile: "dev",
+    project: "demo",
+    extraArgs: '--region us-west-2 --label "my app"',
+  });
+  expect(mantleLaunchArgs(settings, ["--listen", "stdio://"])).toEqual([
+    "--profile",
+    "dev",
+    "--project",
+    "demo",
+    "--region",
+    "us-west-2",
+    "--label",
+    "my app",
+    "app-server",
+    "--listen",
+    "stdio://",
+  ]);
 });

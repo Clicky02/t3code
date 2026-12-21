@@ -73,25 +73,27 @@ export function ProviderStartupInteractionCard(props: {
           </ScrollViewContent>
         </ScrollView>
       ) : null}
-      {interaction.awaiting ? (
-        <View layout={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
-          <Button
-            label={m(msg("Cancel"))}
-            disabled={!canOperate || responding}
-            onPress={() => void abandon()}
-          />
-          <Button
-            label={m(msg("Decline"))}
-            disabled={!canOperate || responding}
-            onPress={() => void submit("decline")}
-          />
-          <Button
-            label={m(msg("Continue"))}
-            disabled={!canOperate || responding}
-            onPress={() => void submit("accept")}
-          />
-        </View>
-      ) : null}
+      <View layout={{ flexDirection: "row", gap: 8, justifyContent: "flex-end" }}>
+        <Button
+          label={m(msg("Cancel"))}
+          disabled={!canOperate || responding}
+          onPress={() => void abandon()}
+        />
+        {interaction.awaiting ? (
+          <>
+            <Button
+              label={m(msg("Decline"))}
+              disabled={!canOperate || responding}
+              onPress={() => void submit("decline")}
+            />
+            <Button
+              label={m(msg("Continue"))}
+              disabled={!canOperate || responding}
+              onPress={() => void submit("accept")}
+            />
+          </>
+        ) : null}
+      </View>
     </View>
   );
 }

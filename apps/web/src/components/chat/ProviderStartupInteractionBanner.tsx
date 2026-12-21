@@ -62,28 +62,34 @@ export function ProviderStartupInteractionBanner({
           <ComposerBanner.Content>
             <span aria-live="polite">{interaction.title}</span>
           </ComposerBanner.Content>
-          {interaction.awaiting ? (
-            <ComposerBanner.Actions>
-              <Button
-                size="xs"
-                variant="ghost"
-                disabled={!canOperate || responding}
-                onClick={abandon}
-              >
-                <T>Cancel</T>
-              </Button>
-              <Button
-                size="xs"
-                disabled={!canOperate || responding}
-                onClick={() => send("decline")}
-              >
-                <T>Decline</T>
-              </Button>
-              <Button size="xs" disabled={!canOperate || responding} onClick={() => send("accept")}>
-                <T>Continue</T>
-              </Button>
-            </ComposerBanner.Actions>
-          ) : null}
+          <ComposerBanner.Actions>
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={!canOperate || responding}
+              onClick={abandon}
+            >
+              <T>Cancel</T>
+            </Button>
+            {interaction.awaiting ? (
+              <>
+                <Button
+                  size="xs"
+                  disabled={!canOperate || responding}
+                  onClick={() => send("decline")}
+                >
+                  <T>Decline</T>
+                </Button>
+                <Button
+                  size="xs"
+                  disabled={!canOperate || responding}
+                  onClick={() => send("accept")}
+                >
+                  <T>Continue</T>
+                </Button>
+              </>
+            ) : null}
+          </ComposerBanner.Actions>
         </ComposerBanner.Row>
         {interaction.output ? (
           <ComposerBanner.Children>

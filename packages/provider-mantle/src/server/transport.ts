@@ -1,3 +1,12 @@
+const ANSI_ESCAPE_RE = /\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/gu;
+
+const CONFIRMATION_PROMPT_RE =
+  /(?:do you (?:wish|want) to continue|continue|proceed|confirm)\b[^\r\n]*?(?:\(\s*[yn]\s*\/\s*[yn]\s*\)|\[\s*[yn]\s*\/\s*[yn]\s*\]|\(\s*yes\s*\/\s*no\s*\)|\[\s*yes\s*\/\s*no\s*\])\s*:?\s*$|\(\s*[yn]\s*\/\s*[yn]\s*\)\s*:?\s*$|\[\s*[yn]\s*\/\s*[yn]\s*\]\s*:?\s*$|\(\s*yes\s*\/\s*no\s*\)\s*:?\s*$|\[\s*yes\s*\/\s*no\s*\]\s*:?\s*$/iu;
+
+export function stripAnsi(text: string): string {
+  return text.replace(ANSI_ESCAPE_RE, "");
+}
+
 /** Separates Mantle's launcher notices from Codex's newline-delimited JSON-RPC stream. */
 export class MantleTransport {
   #preamble = "";
@@ -7,9 +16,9 @@ export class MantleTransport {
   #protocolStarted = false;
 
   get awaitingConfirmation(): boolean {
-    return (
-      !this.#protocolStarted && this.#confirmationOutput.includes("Do you wish to continue? (y/n):")
-    );
+    if (this.#protocolStarted) return false;
+    const cleaned = stripAnsi(this.#confirmationOutput);
+    return CONFIRMATION_PROMPT_RE.test(cleaned);
   }
 
   get preamble(): string {

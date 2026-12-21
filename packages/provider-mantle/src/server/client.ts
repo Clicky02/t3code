@@ -16,6 +16,7 @@ import { mantleLaunchArgs } from "./launch.ts";
 import { MantleTransport, stripAnsi } from "./transport.ts";
 
 const encoder = new TextEncoder();
+const QUIET_PROMPT_DELAY = "250 millis";
 
 /**
  * Opens Mantle only for a turn session. Status and model probes use the configured Codex binary
@@ -50,17 +51,15 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
   const stdin = yield* Queue.unbounded<Uint8Array>();
   const prompts = yield* Queue.unbounded<void>();
   const promptOutstanding = yield* Ref.make(false);
+  const quietPromptGeneration = yield* Ref.make(0);
   const protocolStarted = yield* Deferred.make<void, never>();
   const processExit = yield* Deferred.make<never, CodexErrors.CodexAppServerProcessExitedError>();
   const transport = new MantleTransport();
 
   yield* Stream.fromQueue(stdin).pipe(Stream.run(child.stdin), Effect.forkScoped);
 
-  const launcherOutput = Effect.fn("MantleAppServerClient.launcherOutput")(function* (
-    chunk: string,
-  ) {
-    yield* interactions.appendOutput(input.providerSessionId, stripAnsi(chunk));
-    if (!transport.awaitingConfirmation) return;
+  const triggerPrompt = Effect.fn("MantleAppServerClient.triggerPrompt")(function* () {
+    if (yield* Deferred.isDone(protocolStarted)) return;
     const newlyPrompted = yield* Ref.modify(promptOutstanding, (outstanding) =>
       outstanding ? ([false, true] as const) : ([true, true] as const),
     );
@@ -70,9 +69,35 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
     }
   });
 
+  const launcherOutput = Effect.fn("MantleAppServerClient.launcherOutput")(function* (
+    chunk: string,
+  ) {
+    const cleaned = stripAnsi(chunk);
+    yield* interactions.appendOutput(input.providerSessionId, cleaned);
+    if (transport.awaitingConfirmation) {
+      yield* Ref.update(quietPromptGeneration, (n) => n + 1);
+      return yield* triggerPrompt();
+    }
+    if (cleaned.trim().length === 0) return;
+    // Bash `read -r -p` suppresses its prompt string when stdin is a pipe (not a TTY),
+    // leaving the notice text printed while the launcher silently blocks on stdin.
+    const generation = yield* Ref.updateAndGet(quietPromptGeneration, (n) => n + 1);
+    yield* Effect.sleep(QUIET_PROMPT_DELAY).pipe(
+      Effect.andThen(
+        Effect.gen(function* () {
+          if ((yield* Ref.get(quietPromptGeneration)) !== generation) return;
+          if (yield* Deferred.isDone(protocolStarted)) return;
+          yield* triggerPrompt();
+        }),
+      ),
+      Effect.forkScoped,
+    );
+  });
+
   const output = Effect.fn("MantleAppServerClient.output")(function* (chunk: string) {
     const bytes = transport.push(encoder.encode(chunk));
     if (bytes.byteLength) {
+      yield* Ref.update(quietPromptGeneration, (n) => n + 1);
       yield* Deferred.succeed(protocolStarted, undefined);
       return yield* Queue.offer(protocol, bytes);
     }
@@ -130,10 +155,15 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
 
     const response = yield* Effect.raceFirst(
       interactions.awaitResponse(input.providerSessionId),
-      Effect.raceFirst(cancelled, Deferred.await(processExit)),
+      Effect.raceFirst(
+        Deferred.await(protocolStarted).pipe(Effect.as("protocol" as const)),
+        Effect.raceFirst(cancelled, Deferred.await(processExit)),
+      ),
     );
+    if (response === "protocol") break;
     // Clear confirmation state BEFORE writing to stdin so any immediate response chunk
     // from Mantle cannot be wiped by acceptConfirmation() or deduplicated incorrectly.
+    yield* Ref.update(quietPromptGeneration, (n) => n + 1);
     yield* Ref.set(promptOutstanding, false);
     if (transport.awaitingConfirmation) {
       transport.acceptConfirmation();

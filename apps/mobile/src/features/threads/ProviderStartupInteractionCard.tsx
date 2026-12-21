@@ -69,25 +69,27 @@ export function ProviderStartupInteractionCard({
       {interaction.output ? (
         <AppText className="text-sm text-muted-foreground">{interaction.output}</AppText>
       ) : null}
-      {interaction.awaiting ? (
-        <View className="flex-row justify-end gap-2">
-          <Pressable disabled={!canOperate || responding} onPress={() => void abandon()}>
-            <AppText>
-              <T>Cancel</T>
-            </AppText>
-          </Pressable>
-          <Pressable disabled={!canOperate || responding} onPress={() => void send("decline")}>
-            <AppText>
-              <T>Decline</T>
-            </AppText>
-          </Pressable>
-          <Pressable disabled={!canOperate || responding} onPress={() => void send("accept")}>
-            <AppText>
-              <T>Continue</T>
-            </AppText>
-          </Pressable>
-        </View>
-      ) : null}
+      <View className="flex-row justify-end gap-2">
+        <Pressable disabled={!canOperate || responding} onPress={() => void abandon()}>
+          <AppText>
+            <T>Cancel</T>
+          </AppText>
+        </Pressable>
+        {interaction.awaiting ? (
+          <>
+            <Pressable disabled={!canOperate || responding} onPress={() => void send("decline")}>
+              <AppText>
+                <T>Decline</T>
+              </AppText>
+            </Pressable>
+            <Pressable disabled={!canOperate || responding} onPress={() => void send("accept")}>
+              <AppText>
+                <T>Continue</T>
+              </AppText>
+            </Pressable>
+          </>
+        ) : null}
+      </View>
     </View>
   );
 }

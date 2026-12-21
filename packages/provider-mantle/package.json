@@ -1,0 +1,38 @@
+{
+  "name": "@t3tools/provider-mantle",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": {
+      "types": "./src/client.ts",
+      "import": "./src/client.ts"
+    },
+    "./settings": {
+      "types": "./src/settings.ts",
+      "import": "./src/settings.ts"
+    },
+    "./server/launch": {
+      "types": "./src/server/launch.ts",
+      "import": "./src/server/launch.ts"
+    },
+    "./server/client": {
+      "types": "./src/server/client.ts",
+      "import": "./src/server/client.ts"
+    },
+    "./server/transport": {
+      "types": "./src/server/transport.ts",
+      "import": "./src/server/transport.ts"
+    }
+  },
+  "dependencies": {
+    "@t3tools/contracts": "workspace:*",
+    "@t3tools/provider-core": "workspace:*",
+    "effect": "catalog:",
+    "effect-codex-app-server": "workspace:*"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -68,6 +68,13 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import {
+  ClassicModeWorkspaceToggle,
+  useShellUiMode,
+  useWorkspaceShellShortcut,
+  WorkspaceMainChrome,
+  WorkspaceSidebar,
+} from "../workspace-shell/WorkspaceShell";
 
 const MACOS_TRAFFIC_LIGHTS_LEFT_INSET = "var(--desktop-window-controls-inset, 90px)";
 
@@ -427,6 +434,9 @@ export function AppSidebarLayout({
   children: ReactNode;
   showSidebar?: boolean;
 }) {
+  const uiMode = useShellUiMode();
+  useWorkspaceShellShortcut();
+  const isWorkspaceShell = showSidebar && uiMode === "workspace";
   const gt = useGT();
   const sidebarArea = workspaceAreaProps("sidebar", 0, gt`Threads`);
   const [sidebarRouteReveal] = useState<SidebarRouteReveal>(() => ({
@@ -505,15 +515,20 @@ export function AppSidebarLayout({
               }}
               style={windowControlsInsetStyle}
             >
-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
+              {isWorkspaceShell ? (
+                <WorkspaceSidebar />
+              ) : (
+                <ThreadSidebar routeReveal={sidebarRouteReveal} />
+              )}
               <SidebarRail onDoubleClick={resetSidebarWidth} />
             </Sidebar>
           </>
         ) : null}
-        {children}
+        {isWorkspaceShell ? <WorkspaceMainChrome>{children}</WorkspaceMainChrome> : children}
         <BackgroundThreadAnnouncer />
         <RecentThreadSwitcher />
         <SidebarControl showSidebar={showSidebar} />
+        {showSidebar ? <ClassicModeWorkspaceToggle /> : null}
         {isElectron ? <HistorySwipeNavigation /> : null}
       </SidebarProvider>
     </PanelAnimationSuppressionProvider>

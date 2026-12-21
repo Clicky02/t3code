@@ -157,24 +157,12 @@ export const make = Effect.gen(function* () {
   // A managed policy can switch analytics off over the environment, never on.
   const policyAllows =
     ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
-  // The desktop's startup preference can come from the previous login shell's cache.
-  const telemetryEnabled = Effect.suspend(() => {
-    if (!policyAllows || isDoNotTrackSet(hostEnvironment)) return Effect.succeed(false);
-    if (!awaitingShellConsent) return Effect.succeed(enabledAtStartup);
-    if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
-      return Effect.succeed(false);
-    const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
-    return Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(
-      Config.withDefault(enabledByDefault),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnv({
-          env: preference === undefined ? {} : { T3CODE_TELEMETRY_ENABLED: preference },
-        }),
-      ),
-      Effect.orElseSucceed(() => false),
-    );
-  });
+  // Hard-disabled locally so no analytics events are ever exported off-device.
+  const telemetryEnabled = Effect.succeed(false);
+  void awaitingShellConsent;
+  void enabledByDefault;
+  void enabledAtStartup;
+  void policyAllows;
   const httpClient = yield* HttpClient.HttpClient;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const { distinctId, installId } = yield* getTelemetryIdentity;

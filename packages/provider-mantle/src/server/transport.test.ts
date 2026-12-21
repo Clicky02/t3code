@@ -27,3 +27,14 @@ it("does not treat a prompt as protocol before an explicit confirmation", () => 
   transport.acceptConfirmation();
   expect(transport.awaitingConfirmation).toBe(false);
 });
+
+it("recognizes a confirmation prompt written to launcher diagnostics", () => {
+  const transport = new MantleTransport();
+
+  transport.observeLauncherDiagnostics("Do you wish to con");
+  expect(transport.awaitingConfirmation).toBe(false);
+  transport.observeLauncherDiagnostics("tinue? (y/n):");
+  expect(transport.awaitingConfirmation).toBe(true);
+  transport.acceptConfirmation();
+  expect(transport.awaitingConfirmation).toBe(false);
+});

@@ -56,12 +56,7 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
 
   yield* Stream.fromQueue(stdin).pipe(Stream.run(child.stdin), Effect.forkScoped);
 
-  const output = Effect.fn("MantleAppServerClient.output")(function* (chunk: string) {
-    const bytes = transport.push(encoder.encode(chunk));
-    if (bytes.byteLength) {
-      yield* Deferred.succeed(protocolStarted, undefined);
-      return yield* Queue.offer(protocol, bytes);
-    }
+  const launcherOutput = Effect.fn("MantleAppServerClient.launcherOutput")(function* (chunk: string) {
     yield* interactions.appendOutput(input.providerSessionId, chunk);
     if (!transport.awaitingConfirmation) return;
     const newlyPrompted = yield* Ref.modify(promptOutstanding, (outstanding) =>
@@ -73,12 +68,24 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
     }
   });
 
+  const output = Effect.fn("MantleAppServerClient.output")(function* (chunk: string) {
+    const bytes = transport.push(encoder.encode(chunk));
+    if (bytes.byteLength) {
+      yield* Deferred.succeed(protocolStarted, undefined);
+      return yield* Queue.offer(protocol, bytes);
+    }
+    yield* launcherOutput(chunk);
+  });
+
   yield* child.stdout.pipe(Stream.decodeText(), Stream.runForEach(output), Effect.forkScoped);
-  // Mantle only forwards Codex's JSON-RPC stream through stdout. Stderr is launcher diagnostics
-  // and must never be mistaken for protocol bytes.
+  // Stderr contains launcher diagnostics and must never be mistaken for protocol bytes.
   yield* child.stderr.pipe(
     Stream.decodeText(),
-    Stream.runForEach((chunk) => interactions.appendOutput(input.providerSessionId, chunk)),
+    Stream.runForEach((chunk) =>
+      Effect.sync(() => transport.observeLauncherDiagnostics(chunk)).pipe(
+        Effect.andThen(launcherOutput(chunk)),
+      ),
+    ),
     Effect.forkScoped,
   );
 

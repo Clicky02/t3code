@@ -3,6 +3,7 @@ import { vi } from "vite-plus/test";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as CodexInstallation from "./CodexInstallation.ts";
 import * as CodexManagedTokenBroker from "./CodexManagedTokenBroker.ts";
+import * as MantleLaunchGate from "./MantleLaunchGate.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -563,6 +564,7 @@ const buildRegistryOverSnapshot = Effect.fn("buildRegistryOverSnapshot")(functio
 });
 
 const layerTestNodeServices = Layer.mergeAll(
+  MantleLaunchGate.layer,
   ProviderLatestVersions.layer,
   NodeServices.layer,
   NodeCrypto.layer,

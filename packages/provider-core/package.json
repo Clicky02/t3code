@@ -35,6 +35,10 @@
       "types": "./src/server/driver.ts",
       "import": "./src/server/driver.ts"
     },
+    "./server/driverBoundary": {
+      "types": "./src/server/driverBoundary.ts",
+      "import": "./src/server/driverBoundary.ts"
+    },
     "./server/errors": {
       "types": "./src/server/errors.ts",
       "import": "./src/server/errors.ts"

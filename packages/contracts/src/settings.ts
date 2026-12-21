@@ -800,6 +800,75 @@ export const CodexSettings = makeProviderSettingsSchema(
 );
 export type CodexSettings = typeof CodexSettings.Type;
 
+/** Settings for the local Mantle launcher. Mantle deliberately has no Codex setup mode: the
+ * launcher owns authentication and cost-allocation policy. */
+export const MantleSettings = makeProviderSettingsSchema(
+  {
+    enabled: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(true)),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
+    launcherPath: TrimmedNonEmptyString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("/Users/gfultz/.local/bin/codex-mantle.sh")),
+      Schema.annotateKey({
+        title: "Launcher path",
+        description: "Path to the Mantle launcher used for new Codex app-server sessions.",
+        providerSettingsForm: { placeholder: "/Users/gfultz/.local/bin/codex-mantle.sh" },
+      }),
+    ),
+    binaryPath: makeBinaryPathSetting("codex").pipe(
+      Schema.annotateKey({
+        title: "Codex binary path",
+        description: "Codex executable used to check Mantle and discover models from its configuration.",
+        providerSettingsForm: { placeholder: "codex", clearWhenEmpty: "omit" },
+      }),
+    ),
+    awsProfile: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "AWS profile",
+        description: "Optional AWS profile passed to Mantle.",
+        providerSettingsForm: { clearWhenEmpty: "omit" },
+      }),
+    ),
+    project: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Mantle project",
+        description: "Optional Mantle project passed to the launcher.",
+        providerSettingsForm: { clearWhenEmpty: "omit" },
+      }),
+    ),
+    modelKey: TrimmedString.pipe(
+      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.annotateKey({
+        title: "Model key",
+        description: "Optional Mantle model key passed to the launcher.",
+        providerSettingsForm: { clearWhenEmpty: "omit" },
+      }),
+    ),
+    skipAcknowledgements: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(false)),
+      Schema.annotateKey({
+        title: "Skip acknowledgement banners",
+        description: "Pass -y to Mantle and start without the security and cost-allocation confirmations.",
+        providerSettingsForm: { control: "switch" },
+      }),
+    ),
+  },
+  {
+    order: [
+      "launcherPath",
+      "binaryPath",
+      "awsProfile",
+      "project",
+      "modelKey",
+      "skipAcknowledgements",
+    ],
+  },
+);
+export type MantleSettings = typeof MantleSettings.Type;
+
 const CLAUDE_AUTO_COMPACT_WINDOW_PATTERN = /^(?:|[1-9]\d{5}|1000000)$/;
 
 export const IDLE_COMPACTION_MODES = [

@@ -1464,6 +1464,15 @@ export default function ChatView(props: ChatViewProps) {
   const selectedProvider = selectedProviderEntry?.driverKind ?? requestedDriverKind;
   const activeProviderInstanceId = selectedProviderEntry?.instanceId ?? null;
   const activeProviderStatus = selectedProviderEntry?.snapshot ?? null;
+  // Mantle publishes its provisional session before the launcher has accepted both notices, so it
+  // has no provider thread to route through yet.
+  const mantleProviderSessionId =
+    serverProjection?.providerSessions.find(
+      (session) =>
+        session.driver === "mantle" &&
+        (session.startupPhaseThreadId === serverProjection.thread.id ||
+          session.id === activeProviderThread?.providerSessionId),
+    )?.id ?? null;
   const activeUsageModel =
     [
       composerModelSelectionApplies ? composerSelectedModelSelection : null,
@@ -3903,6 +3912,7 @@ export default function ChatView(props: ChatViewProps) {
                             {!composerMounted ? null : (
                               <ChatComposer
                                 canOperateThread={canOperateThread}
+                                mantleProviderSessionId={mantleProviderSessionId}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
                                 supportsMultipleModels={

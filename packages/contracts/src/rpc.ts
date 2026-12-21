@@ -67,6 +67,11 @@ import {
   ProviderAuthRespondInput,
   ProviderInstallCancelInput,
   ProviderInstallState,
+  MantleLaunchGateAnswerInput,
+  MantleLaunchGateCancelInput,
+  MantleLaunchGateReadInput,
+  MantleLaunchGateRpcError,
+  MantleLaunchGateState,
   ProviderSetupError,
   ProviderSetupInput,
 } from "./providerSetup.ts";
@@ -555,6 +560,9 @@ export const WS_METHODS = {
   providerInstallCancel: "provider.install.cancel",
   providerInstallSubscribe: "provider.install.subscribe",
   providerInstallRemove: "provider.install.remove",
+  mantleLaunchGateRead: "provider.mantle.launch-gate.read",
+  mantleLaunchGateAnswer: "provider.mantle.launch-gate.answer",
+  mantleLaunchGateCancel: "provider.mantle.launch-gate.cancel",
 
   vcsPull: "vcs.pull",
   vcsRefreshStatus: "vcs.refreshStatus",
@@ -856,6 +864,29 @@ const WsServerUpdateProviderRpc = Rpc.make(WS_METHODS.serverUpdateProvider, {
 });
 
 const ProviderSetupRpcError = Schema.Union([ProviderSetupError, EnvironmentAuthorizationError]);
+
+const MantleLaunchGateRpcErrorSchema = Schema.Union([
+  MantleLaunchGateRpcError,
+  EnvironmentAuthorizationError,
+]);
+
+const WsMantleLaunchGateReadRpc = Rpc.make(WS_METHODS.mantleLaunchGateRead, {
+  payload: MantleLaunchGateReadInput,
+  success: Schema.NullOr(MantleLaunchGateState),
+  error: MantleLaunchGateRpcErrorSchema,
+});
+
+const WsMantleLaunchGateAnswerRpc = Rpc.make(WS_METHODS.mantleLaunchGateAnswer, {
+  payload: MantleLaunchGateAnswerInput,
+  success: Schema.Void,
+  error: MantleLaunchGateRpcErrorSchema,
+});
+
+const WsMantleLaunchGateCancelRpc = Rpc.make(WS_METHODS.mantleLaunchGateCancel, {
+  payload: MantleLaunchGateCancelInput,
+  success: Schema.Void,
+  error: MantleLaunchGateRpcErrorSchema,
+});
 
 const WsProviderConsumeResetCreditRpc = Rpc.make(WS_METHODS.providerConsumeResetCredit, {
   payload: ProviderConsumeResetCreditInput,
@@ -2620,6 +2651,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderInstallCancelRpc,
   WsProviderInstallSubscribeRpc,
   WsProviderInstallRemoveRpc,
+  WsMantleLaunchGateReadRpc,
+  WsMantleLaunchGateAnswerRpc,
+  WsMantleLaunchGateCancelRpc,
   WsServerUpdateServerRpc,
   WsServerGetNpmReleaseRpc,
   WsServerUpdateServerWithProgressRpc,

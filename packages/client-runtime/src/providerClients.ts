@@ -2,6 +2,7 @@ import {
   AntigravitySettings,
   ClaudeSettings,
   CodexSettings,
+  MantleSettings,
   isProviderDriverKind,
   ProviderDriverKind,
 } from "@t3tools/contracts";
@@ -34,6 +35,12 @@ export const providerClients = makeProviderClientRegistry([
     modelFamilies: ["GPT-", "GPT "],
     acpRegistryAgentIds: ["codex-acp"],
     settingsSchema: CodexSettings,
+  },
+  {
+    driverKind: ProviderDriverKind.make("mantle"),
+    label: "Mantle",
+    modelFamilies: ["GPT-", "GPT "],
+    settingsSchema: MantleSettings,
   },
   {
     driverKind: ProviderDriverKind.make("claudeAgent"),

@@ -3453,6 +3453,61 @@ export const layerWithOptions = (
               const sessionClosed = yield* Deferred.make<void>();
               yield* Scope.addFinalizer(sessionScope, Deferred.done(sessionClosed, Exit.void));
               yield* agentScope.clear(input.threadId);
+              const startingSession = yield* (adapter.initialProviderSession === undefined
+                ? Effect.succeed(undefined)
+                : adapter.initialProviderSession({
+                    threadId: input.threadId,
+                    providerSessionId: input.providerSessionId,
+                    modelSelection: input.modelSelection,
+                    runtimePolicy: input.runtimePolicy,
+                    promptSuggestions: promptSuggestionsEnabled,
+                    ...(input.resumeFromSession === undefined
+                      ? {}
+                      : { resumeFromSession: input.resumeFromSession }),
+                    ...(input.initialNativeThreadId === undefined
+                      ? {}
+                      : { initialNativeThreadId: input.initialNativeThreadId }),
+                    ...(input.initialProviderItemIdentityVersion === undefined
+                      ? {}
+                      : {
+                          initialProviderItemIdentityVersion:
+                            input.initialProviderItemIdentityVersion,
+                        }),
+                  })
+              ).pipe(
+                Effect.flatMap((session) =>
+                  session === undefined
+                    ? Effect.succeed(undefined)
+                    : Effect.gen(function* () {
+                        const now = yield* DateTime.now;
+                        yield* eventSink.write({
+                          events: [
+                            {
+                              id: yield* idAllocator.allocate.event({
+                                threadId: input.threadId,
+                                providerSessionId: input.providerSessionId,
+                              }),
+                              type: "provider-session.attached",
+                              threadId: input.threadId,
+                              driver: adapter.driver,
+                              providerInstanceId: input.modelSelection.instanceId,
+                              occurredAt: now,
+                              payload: session,
+                            } satisfies OrchestrationV2DomainEvent,
+                          ],
+                        });
+                        return session;
+                      }),
+                ),
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderSessionOpenError({
+                      instanceId: input.modelSelection.instanceId,
+                      providerSessionId: input.providerSessionId,
+                      cause,
+                    }),
+                ),
+              );
               const runtime = yield* installationGate
                 .execute(
                   input.modelSelection.instanceId,
@@ -3549,7 +3604,7 @@ export const layerWithOptions = (
                 writeProviderSessionEvents({
                   runtime,
                   threadIds: [input.threadId],
-                  type: "provider-session.attached",
+                  type: startingSession === undefined ? "provider-session.attached" : "provider-session.updated",
                   payload: runtime.providerSession,
                 }),
               ).pipe(

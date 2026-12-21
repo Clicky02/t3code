@@ -47,6 +47,7 @@ import {
   parseGoalCommand,
   ProviderDriverKind,
   ProviderMcpSignInError,
+  ProviderSessionId,
   ProviderSetupError,
   type ServerProviderCompatibilityAdvisory,
   type ServerProviderModel,
@@ -2139,7 +2140,7 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
     CodexAdapterV2Options,
-    "onUsageLimits" | "resolveRuntime" | "compatibility" | "models"
+    "onUsageLimits" | "resolveRuntime" | "compatibility" | "models" | "onInitialized"
   > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
@@ -2199,6 +2200,8 @@ export interface CodexAdapterV2Options {
   readonly compatibility?: (
     version: string,
   ) => Effect.Effect<ServerProviderCompatibilityAdvisory | undefined>;
+  /** A launcher-backed factory may settle its own gate only after Codex initialized. */
+  readonly onInitialized?: (providerSessionId: ProviderSessionId) => Effect.Effect<void>;
   readonly digest: Digest.Digest["Service"];
   readonly fileSystem: FileSystem.FileSystem;
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
@@ -2375,6 +2378,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             if (refused) return yield* refused;
             yield* client.notify("initialized", undefined);
             yield* Ref.set(initialized, true);
+            if (adapterOptions.onInitialized !== undefined)
+              yield* adapterOptions.onInitialized(input.providerSessionId);
           }),
         );
         // A failed open is discarded, so the next turn spawns the updated binary.

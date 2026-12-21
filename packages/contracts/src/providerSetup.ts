@@ -5,6 +5,7 @@ import {
   ForwardCompatibleArray,
   ForwardCompatibleOptional,
   IsoDateTime,
+  ProviderSessionId,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
@@ -179,6 +180,38 @@ export const ProviderInstallCancelInput = Schema.Struct({
   operationId: SetupOperationId,
 });
 export type ProviderInstallCancelInput = typeof ProviderInstallCancelInput.Type;
+
+/** The local Mantle launcher waits for a person before it starts Codex. */
+export const MantleLaunchGateState = Schema.Struct({
+  providerSessionId: ProviderSessionId,
+  output: Schema.String.check(Schema.isMaxLength(32_000)),
+  awaiting: Schema.NullOr(Schema.Literals(["security", "cost_allocation"])),
+  answers: Schema.Array(Schema.Literals(["y", "n"])),
+  terminal: Schema.NullOr(Schema.Literals(["declined", "cancelled", "failed", "ready"])),
+  failure: Schema.NullOr(Schema.String),
+});
+export type MantleLaunchGateState = typeof MantleLaunchGateState.Type;
+
+export const MantleLaunchGateReadInput = Schema.Struct({ providerSessionId: ProviderSessionId });
+export type MantleLaunchGateReadInput = typeof MantleLaunchGateReadInput.Type;
+
+export const MantleLaunchGateAnswerInput = Schema.Struct({
+  providerSessionId: ProviderSessionId,
+  answer: Schema.Literals(["y", "n"]),
+});
+export type MantleLaunchGateAnswerInput = typeof MantleLaunchGateAnswerInput.Type;
+
+export const MantleLaunchGateCancelInput = MantleLaunchGateReadInput;
+export type MantleLaunchGateCancelInput = typeof MantleLaunchGateCancelInput.Type;
+
+export class MantleLaunchGateRpcError extends Schema.TaggedError<MantleLaunchGateRpcError>()(
+  "MantleLaunchGateRpcError",
+  { providerSessionId: ProviderSessionId, operation: Schema.String },
+) {
+  override get message(): string {
+    return "Mantle is not waiting for that launch acknowledgement.";
+  }
+}
 
 /** Safe setup failure text. Never include OAuth codes, URLs, or native token data. */
 export class ProviderSetupError extends Schema.TaggedError<ProviderSetupError>()(

@@ -95,6 +95,7 @@ import {
   ProjectMutationError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
+  MantleLaunchGateRpcError,
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
   type ServerConfig as ClientServerConfig,
@@ -202,6 +203,7 @@ import * as AcpRegistryRuntimeCoordinator from "@t3tools/provider-acp-registry/s
 import * as ProviderMaintenanceRunner from "./provider/providerMaintenanceRunner.ts";
 import * as ProviderAuthService from "./provider/ProviderAuthService.ts";
 import * as ProviderInstallation from "./provider/providerInstallation.ts";
+import * as MantleLaunchGate from "./provider/MantleLaunchGate.ts";
 import * as ServerSelfUpdate from "./cloud/selfUpdate.ts";
 import * as NpmRelease from "./cloud/npmRelease.ts";
 import * as RelayTracing from "./cloud/relayTracing.ts";
@@ -1628,6 +1630,7 @@ export const layerWsRpc = (
         ),
       );
       const serverAuth = yield* EnvironmentAuth.EnvironmentAuth;
+      const mantleLaunchGate = yield* MantleLaunchGate.MantleLaunchGate;
       const sourceControlDiscovery = yield* SourceControlDiscovery.SourceControlDiscovery;
       const secretCheck = yield* SecretCheck.SecretCheck;
       const otlpEndpointCheck = yield* OtlpEndpointCheck.OtlpEndpointCheck;
@@ -2811,6 +2814,19 @@ export const layerWsRpc = (
             return { outcome };
           }),
         [WS_METHODS.providerAuthStart]: (input) => providerAuth.start(input, currentSessionId),
+        [WS_METHODS.mantleLaunchGateRead]: (input) => mantleLaunchGate.read(input.providerSessionId),
+        [WS_METHODS.mantleLaunchGateAnswer]: (input) =>
+          mantleLaunchGate.answer(input).pipe(
+            Effect.mapError(
+              () =>
+                new MantleLaunchGateRpcError({
+                  providerSessionId: input.providerSessionId,
+                  operation: "answer",
+                }),
+              ),
+            ),
+        [WS_METHODS.mantleLaunchGateCancel]: (input) =>
+          mantleLaunchGate.cancel(input.providerSessionId),
         [WS_METHODS.providerAuthRespond]: (input) =>
           Effect.annotateCurrentSpan({ instanceId: input.instanceId }).pipe(
             Effect.andThen(providerAuth.respond(input, currentSessionId)),

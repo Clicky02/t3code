@@ -913,6 +913,13 @@ export class ProviderAdapterV2 extends Context.Service<
     readonly planSelectionTransition: (
       input: ProviderSelectionTransitionInput,
     ) => Effect.Effect<ProviderSelectionTransitionPlan, ProviderAdapterV2Error>;
+    /**
+     * A launcher may need a user acknowledgement before `openSession` can return its runtime.
+     * This publishes that real, already-starting session without pretending it is ready.
+     */
+    readonly initialProviderSession?: (
+      input: ProviderAdapterV2OpenSessionInput,
+    ) => Effect.Effect<OrchestrationV2ProviderSession, ProviderAdapterV2Error>;
     readonly openSession: (
       input: ProviderAdapterV2OpenSessionInput,
     ) => Effect.Effect<ProviderAdapterV2SessionRuntime, ProviderAdapterV2Error, Scope.Scope>;

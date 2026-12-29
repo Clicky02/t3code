@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { ProviderSessionId } from "@t3tools/contracts";
+import { ProviderSessionId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 

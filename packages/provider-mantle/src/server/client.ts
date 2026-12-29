@@ -1,4 +1,4 @@
-import type { ProviderSessionId } from "@t3tools/contracts";
+import type { ProviderSessionId } from "@t3tools/contracts/baseSchemas";
 import * as ProviderStartupInteractions from "@t3tools/provider-core/server/ProviderStartupInteractions";
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
 import type { MantleSettings } from "../settings.ts";
@@ -35,11 +35,15 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
 }) {
   const pty = yield* PtyAdapter.PtyAdapter;
   const interactions = yield* ProviderStartupInteractions.ProviderStartupInteractions;
-  yield* interactions.begin({
-    providerSessionId: input.providerSessionId,
-    title: "Confirm Mantle startup",
-  });
-  yield* Effect.addFinalizer(() => interactions.cancel(input.providerSessionId));
+  const skipAcknowledgements = mantleSkipsAcknowledgements(input.settings);
+  if (!skipAcknowledgements) {
+    yield* interactions.begin({
+      providerSessionId: input.providerSessionId,
+      title: "Confirm Mantle startup",
+    });
+    yield* Effect.addFinalizer(() => interactions.cancel(input.providerSessionId));
+  }
+  const launcherPath = input.settings.launcherPath || "codex-mantle.sh";
   const child = yield* pty.spawn({
     // `read -p` only displays its prompt on a terminal. Disable echo and canonical mode before
     // Mantle starts so requests do not echo back or get truncated by the terminal line buffer.
@@ -48,7 +52,7 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
       "-c",
       'stty -echo -icanon min 1 time 0; exec "$@"',
       "mantle-pty",
-      input.settings.launcherPath,
+      launcherPath,
       ...mantleLaunchArgs(input.settings, input.codexArgs),
     ],
     cwd: input.cwd,
@@ -88,6 +92,7 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
   const launcherOutput = Effect.fn("MantleAppServerClient.launcherOutput")(function* (
     chunk: string,
   ) {
+    if (skipAcknowledgements) return;
     const cleaned = stripAnsi(chunk);
     yield* interactions.appendOutput(input.providerSessionId, cleaned);
     if (transport.awaitingConfirmation) {
@@ -136,13 +141,11 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
   // A child that exits while a consent is visible must release the waiting RPC and launcher.
   const exited = Deferred.await(processExit).pipe(
     Effect.andThen(({ code }) =>
-      interactions
-        .fail(input.providerSessionId)
-        .pipe(
-          Effect.andThen(
-            Effect.fail(new CodexErrors.CodexAppServerProcessExitedError({ code, pid: child.pid })),
-          ),
+      (skipAcknowledgements ? Effect.void : interactions.fail(input.providerSessionId)).pipe(
+        Effect.andThen(
+          Effect.fail(new CodexErrors.CodexAppServerProcessExitedError({ code, pid: child.pid })),
         ),
+      ),
     ),
   );
 
@@ -154,7 +157,7 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
       ),
     );
 
-  if (!mantleSkipsAcknowledgements(input.settings)) {
+  if (!skipAcknowledgements) {
     // Handle up to 2 startup confirmation prompts, exiting early if Codex JSON-RPC begins first.
     for (let prompt = 0; prompt < 2; prompt += 1) {
       if (yield* Deferred.isDone(protocolStarted)) break;
@@ -186,9 +189,8 @@ export const openMantleAppServerClient = Effect.fn("MantleAppServerClient.open")
       if (response === "decline")
         return yield* new CodexErrors.CodexAppServerProcessExitedError({ pid: child.pid });
     }
+    yield* interactions.complete(input.providerSessionId);
   }
-
-  yield* interactions.complete(input.providerSessionId);
   return yield* CodexClient.make(
     Stdio.make({
       args: Effect.succeed([]),

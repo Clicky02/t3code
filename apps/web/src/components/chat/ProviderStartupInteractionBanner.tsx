@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, type ProviderSessionId } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId, ProviderSessionId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { ShieldQuestionIcon } from "lucide-react";
 import { T } from "gt-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -22,6 +23,7 @@ export function ProviderStartupInteractionBanner({
   readonly canOperate: boolean;
 }) {
   const [responding, setResponding] = useState(false);
+  const outputRef = useRef<HTMLDivElement | null>(null);
   const result = useAtomValue(
     providerSessionId === null
       ? emptyInteractionAtom
@@ -30,31 +32,45 @@ export function ProviderStartupInteractionBanner({
           input: { providerSessionId },
         }),
   );
-  const respond = useAtomCommand(serverEnvironment.respondProviderStartupInteraction, {
-    reportFailure: false,
-  });
-  const cancel = useAtomCommand(serverEnvironment.cancelProviderStartupInteraction, {
-    reportFailure: false,
-  });
+  const respond = useAtomCommand(serverEnvironment.respondProviderStartupInteraction);
+  const cancel = useAtomCommand(serverEnvironment.cancelProviderStartupInteraction);
   const interaction = AsyncResult.getOrElse(result, () => null);
+  const output = interaction?.output ?? "";
 
-  if (providerSessionId === null || interaction === null || interaction.terminal !== null)
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep streaming terminal output scrolled to the latest line
+  useEffect(() => {
+    const element = outputRef.current;
+    if (output.length > 0 && element) element.scrollTop = element.scrollHeight;
+  }, [output]);
+
+  if (
+    providerSessionId === null ||
+    interaction === null ||
+    interaction.terminal !== null ||
+    (!interaction.awaiting && interaction.output.length === 0)
+  )
     return null;
 
   const send = async (response: "accept" | "decline") => {
     setResponding(true);
-    await respond({ environmentId, input: { providerSessionId, response } });
-    setResponding(false);
+    try {
+      await respond({ environmentId, input: { providerSessionId, response } });
+    } finally {
+      setResponding(false);
+    }
   };
   const abandon = async () => {
     setResponding(true);
-    await cancel({ environmentId, input: { providerSessionId } });
-    setResponding(false);
+    try {
+      await cancel({ environmentId, input: { providerSessionId } });
+    } finally {
+      setResponding(false);
+    }
   };
 
   return (
     <ComposerBanner.Attachment>
-      <ComposerBanner.Root variant="warning">
+      <ComposerBanner.Root variant={interaction.awaiting ? "warning" : "info"}>
         <ComposerBanner.Row layout="approval">
           <ComposerBanner.Icon>
             <ShieldQuestionIcon />
@@ -75,6 +91,7 @@ export function ProviderStartupInteractionBanner({
               <>
                 <Button
                   size="xs"
+                  variant="outline"
                   disabled={!canOperate || responding}
                   onClick={() => send("decline")}
                 >
@@ -94,7 +111,10 @@ export function ProviderStartupInteractionBanner({
         {interaction.output ? (
           <ComposerBanner.Children>
             <ComposerBanner.Scroll>
-              <div className="max-h-56 overflow-auto whitespace-pre-wrap wrap-anywhere px-2 pb-2 text-sm text-muted-foreground">
+              <div
+                ref={outputRef}
+                className="max-h-56 overflow-auto whitespace-pre-wrap wrap-anywhere px-2 pb-2 font-mono text-xs text-muted-foreground"
+              >
                 {interaction.output}
               </div>
             </ComposerBanner.Scroll>

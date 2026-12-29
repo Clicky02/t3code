@@ -1,8 +1,8 @@
+import type { ProviderSessionId } from "@t3tools/contracts/baseSchemas";
 import {
-  type ProviderSessionId,
   type ProviderStartupInteraction,
   ProviderStartupInteractionError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerSetup";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -71,7 +71,10 @@ const make = Effect.gen(function* () {
       value.terminal === null
         ? [
             { ...value, awaiting: false, terminal, response: null },
-            { response: value.response, cancelled: terminal === "cancelled" ? value.cancelled : null },
+            {
+              response: value.response,
+              cancelled: terminal === "cancelled" ? value.cancelled : null,
+            },
           ]
         : [value, null],
     ).pipe(

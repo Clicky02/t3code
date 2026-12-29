@@ -1,9 +1,6 @@
 // Shared with the client settings form; keep schema code browser-safe.
-import {
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-  TrimmedString,
-} from "@t3tools/contracts";
+import { TrimmedString } from "@t3tools/contracts/baseSchemas";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -14,11 +11,11 @@ export const MantleSettings = makeProviderSettingsSchema(
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
     launcherPath: TrimmedString.pipe(
-      Schema.withDecodingDefault(Effect.succeed("")),
+      Schema.withDecodingDefault(Effect.succeed("codex-mantle.sh")),
       Schema.annotateKey({
         title: "Launcher path",
         description: "Path to the Mantle launcher used for new app-server sessions.",
-        providerSettingsForm: { placeholder: "codex-mantle" },
+        providerSettingsForm: { placeholder: "codex-mantle.sh", clearWhenEmpty: "omit" },
       }),
     ),
     binaryPath: makeBinaryPathSetting("codex").pipe(

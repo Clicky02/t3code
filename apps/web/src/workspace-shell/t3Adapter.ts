@@ -852,13 +852,21 @@ export function useWorkspaceGitActions(workspace: WorktreeWorkspace | null) {
   );
 
   const runStackedAction = useCallback(
-    async (action: GitStackedAction) => {
-      if (!workspace || !cwd) return;
+    async (
+      action: GitStackedAction,
+      options?: {
+        readonly commitMessage?: string;
+        readonly featureBranch?: boolean;
+        readonly filePaths?: ReadonlyArray<string>;
+      },
+    ): Promise<boolean> => {
+      if (!workspace || !cwd) return false;
       const cmd = vcsActionManager.runStackedAction({
         environmentId: workspace.environmentId,
         cwd,
       });
-      await runAtomCommand(
+      const trimmedMessage = options?.commitMessage?.trim();
+      const res = await runAtomCommand(
         appAtomRegistry,
         cmd,
         {
@@ -866,9 +874,15 @@ export function useWorkspaceGitActions(workspace: WorktreeWorkspace | null) {
           actionId: `ws-git-${Date.now()}`,
           projectId: workspace.projectId,
           ...(workspace.threads[0]?.id ? { threadId: workspace.threads[0].id } : {}),
+          ...(trimmedMessage ? { commitMessage: trimmedMessage } : {}),
+          ...(options?.featureBranch ? { featureBranch: true } : {}),
+          ...(options?.filePaths && options.filePaths.length > 0
+            ? { filePaths: [...options.filePaths] }
+            : {}),
         },
         { reportFailure: true },
       );
+      return res._tag === "Success";
     },
     [workspace, cwd],
   );
